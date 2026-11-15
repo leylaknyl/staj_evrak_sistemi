@@ -1,0 +1,28 @@
+@startuml
+left to right direction
+
+actor "Öğrenci" as Ogrenci
+actor "Admin" as Admin
+
+rectangle "Staj Evrak Doğrulama ve Yönetim Sistemi" {
+    usecase "Oturum aç" as Giris
+    usecase "Ek-16 belgesi yükle" as Yukle
+    usecase "Başvuru formunu doldur" as Form
+    usecase "Doğrulama sonucunu görüntüle" as Sonuc
+    usecase "CSV öğrenci kayıtlarını içe aktar" as Csv
+    usecase "Belgeyi CSV kaydıyla karşılaştır" as Karsilastir
+    usecase "Başvuru durumunu güncelle" as Durum
+    usecase "Tamamlanan belgeyi değiştir veya sil" as BelgeIslemi
+}
+
+Ogrenci -- Giris
+Ogrenci -- Yukle
+Ogrenci -- Form
+Ogrenci -- Sonuc
+
+Admin -- Giris
+Admin -- Csv
+Admin -- Karsilastir
+Admin -- Durum
+Admin -- BelgeIslemi
+@enduml
