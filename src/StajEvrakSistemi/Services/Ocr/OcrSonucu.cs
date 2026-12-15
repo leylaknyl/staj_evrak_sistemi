@@ -3,7 +3,7 @@ namespace StajEvrakSistemi.Services.Ocr;
 // OCR'ın belgeden okuduğu tek bir alan (örn. "Ad Soyad" -> "Ayşe Yılmaz").
 public class OcrAlani
 {
-    // Alanın adı (Ek16BelgeOkuyucu'daki alan adlarıyla aynı: "Ad Soyad", "Telefon" ...)
+    // Alanın adı (Ek16AlanAdlari içindeki sabit adlardan biri: "Ad Soyad", "Öğrenci No" ...)
     public string Ad { get; set; } = string.Empty;
 
     // OCR'ın okuduğu değer. Alan boşsa ya da okunamadıysa boş string.
@@ -38,6 +38,10 @@ public class OcrSonucu
     public bool? DanismanOnayiDolu { get; set; }
     public bool? IsverenImzasiVar { get; set; }
     public bool? IsverenKasesiVar { get; set; }
+
+    // İşveren kısmı (firma + yetkili bilgileri + imza/kaşe) tamamen dolu mu?
+    // null = tablo okunamadı, bilinmiyor.
+    public bool? IsverenBilgileriDolu { get; set; }
 
     public DateTime OlusturulmaUtc { get; set; } = DateTime.UtcNow;
 }

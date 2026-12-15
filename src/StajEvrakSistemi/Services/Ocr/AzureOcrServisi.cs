@@ -90,6 +90,10 @@ public class AzureOcrServisi : IOcrServisi
 
                 if (durum == "succeeded")
                 {
+                    // Hata ayıklama için Azure'un ham cevabını da kaydediyoruz
+                    // (etiket eşleşmeyen bir alan olursa buradan bakıp düzeltiriz).
+                    await File.WriteAllTextAsync(dosyaYolu + ".azure-ham.json", json, iptal);
+
                     return SonucuCevir(belge.RootElement.GetProperty("analyzeResult"));
                 }
 
@@ -110,30 +114,28 @@ public class AzureOcrServisi : IOcrServisi
         }
     }
 
-    // Azure'un döndürdüğü JSON'dan okunan metni alıp Ek-16 alanlarına ayırır.
+    // Azure'un döndürdüğü JSON'dan okunan metni ve tabloları alıp Ek-16 alanlarına çevirir.
     private static OcrSonucu SonucuCevir(JsonElement analiz)
     {
         string metin = analiz.TryGetProperty("content", out var icerik)
             ? icerik.GetString() ?? ""
             : "";
 
-        // Etiket-değer ayrıştırma mantığı Ek16BelgeOkuyucu'da zaten var; tekrar yazmadık.
-        var degerler = Ek16BelgeOkuyucu.MetindenAlanlariAyir(metin);
+        // Ek-16 bir tablo formu: alanları tablo hücrelerinden çıkarıyoruz.
+        var tablo = Ek16TabloAyirici.Ayir(analiz);
 
         return new OcrSonucu
         {
             Basarili = true,
             Saglayici = "Azure",
             HamMetin = metin,
-            Alanlar = Ek16BelgeOkuyucu.AlanAdlari
-                .Select(ad => new OcrAlani
-                {
-                    Ad = ad,
-                    Deger = degerler.TryGetValue(ad, out var d) ? d : ""
-                })
-                .ToList()
-            // İmza/kaşe/onay alanları null kalır: metin OCR'ı bunları tespit edemez.
-            // Bunlar için ayrıca görüntü analizi gerekir (bkz. devam eden işler).
+            Alanlar = tablo.Alanlar,
+            OgrenciOnayiDolu = tablo.OgrenciOnayiDolu,
+            DanismanOnayiDolu = tablo.DanismanOnayiDolu,
+            // Formda tek bir "İmza / Kaşe" alanı var; ikisi ayrı ayrı ayırt edilemiyor.
+            IsverenImzasiVar = tablo.IsverenImzaKaseDolu,
+            IsverenKasesiVar = tablo.IsverenImzaKaseDolu,
+            IsverenBilgileriDolu = tablo.IsverenBilgileriDolu
         };
     }
 
