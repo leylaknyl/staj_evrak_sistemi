@@ -69,6 +69,16 @@ public static class Ek16BelgeOkuyucu
             _ => ""
         };
 
+        return MetindenAlanlariAyir(metin);
+    }
+
+    // Alan adları (OCR servisleri de aynı adları kullansın diye dışarı açık).
+    public static IEnumerable<string> AlanAdlari => Alanlar.Select(a => a.Alan);
+
+    // Düz metindeki "Etiket: değer" satırlarını bulup alan sözlüğüne çevirir.
+    // PDF/Word metni de, OCR'ın okuduğu metin de aynı yöntemle ayrıştırılır.
+    public static Dictionary<string, string> MetindenAlanlariAyir(string metin)
+    {
         var degerler = new Dictionary<string, string>();
         var etiketler = string.Join("|", Alanlar.Select(a => a.Etiket));
 
