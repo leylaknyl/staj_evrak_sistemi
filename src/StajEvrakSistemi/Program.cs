@@ -3,11 +3,26 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using StajEvrakSistemi.Data;
 using StajEvrakSistemi.Services;
+using StajEvrakSistemi.Services.Ocr;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<Ek16DogrulamaServisi>();
+
+// OCR: hangi servisin kullanılacağı appsettings'teki "Ocr:Saglayici" ayarından gelir.
+// Anahtarımız yokken varsayılan "Sahte"; gerçek servis için "Azure" yazılır.
+if (builder.Configuration["Ocr:Saglayici"] == "Azure")
+{
+    builder.Services.AddHttpClient<IOcrServisi, AzureOcrServisi>();
+}
+else
+{
+    builder.Services.AddScoped<IOcrServisi, SahteOcrServisi>();
+}
+
+builder.Services.AddSingleton<OcrIslemKuyrugu>();
+builder.Services.AddHostedService<OcrArkaPlanServisi>();
 
 var authDbPath = Path.Combine(
     builder.Environment.ContentRootPath, "auth.db");

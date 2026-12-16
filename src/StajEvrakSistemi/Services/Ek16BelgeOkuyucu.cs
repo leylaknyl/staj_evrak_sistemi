@@ -4,6 +4,7 @@ using System.Xml;
 using System.Xml.Linq;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
+using StajEvrakSistemi.Services.Ocr;
 
 namespace StajEvrakSistemi.Services;
 
@@ -20,6 +21,82 @@ public static class Ek16BelgeOkuyucu
         ("Staj Başlangıç Tarihi", @"Staj\s*Başlangıç\s*Tarihi"),
         ("Staj Bitiş Tarihi", @"Staj\s*Bitiş\s*Tarihi")
     ];
+
+    // Belge bilgilerini önce OCR sonucundan okur; OCR sonucu yoksa eski yönteme (metin katmanı) döner.
+    // Neden: Taranmış/fotoğraflı Ek-16'da metin katmanı yoktur, eski yöntem boş sözlük döndürür.
+    // OCR arka planda çalıştığı için yüklemeden hemen sonra sonuç henüz hazır olmayabilir;
+    // o durumda sayfa birkaç saniye sonra yenilenince veriler gelir.
+    public static async Task<Dictionary<string, string>> OkuOcrIleAsync(string yol)
+    {
+        var ocr = await OcrSonucDeposu.OkuAsync(yol);
+
+        if (ocr is { Basarili: true })
+        {
+            var sozluk = OcrSonucundanSozluk(ocr);
+
+            if (sozluk.Count > 0)
+            {
+                return sozluk;
+            }
+        }
+
+        return Oku(yol);
+    }
+
+    // OCR alanlarını, kontrol ekranlarının beklediği anahtarlara ("Ad Soyad", "E-posta" ...) çevirir.
+    private static Dictionary<string, string> OcrSonucundanSozluk(OcrSonucu ocr)
+    {
+        var sozluk = new Dictionary<string, string>();
+
+        string Al(string ad) => ocr.Alanlar.FirstOrDefault(a => a.Ad == ad)?.Deger?.Trim() ?? "";
+
+        void Ekle(string anahtar, string deger)
+        {
+            if (!string.IsNullOrWhiteSpace(deger))
+            {
+                sozluk[anahtar] = deger;
+            }
+        }
+
+        Ekle("Ad Soyad", Al(Ek16AlanAdlari.AdSoyad));
+        Ekle("Öğrenci No", Al(Ek16AlanAdlari.OgrenciNo));
+        Ekle("Staj Başlangıç Tarihi", Al(Ek16AlanAdlari.StajBaslama));
+        Ekle("Staj Bitiş Tarihi", Al(Ek16AlanAdlari.StajBitis));
+
+        // Formda "T.C. Kimlik No / Uyruğu" tek hücre: içindeki 11 haneli sayıyı alıyoruz.
+        string kimlikHucresi = Al(Ek16AlanAdlari.KimlikUyruk);
+        var kimlik = Regex.Match(kimlikHucresi, @"\d{11}");
+        Ekle("Kimlik Numarası", kimlik.Success ? kimlik.Value : kimlikHucresi);
+
+        // Formda "E-posta / Telefon" da tek hücre: önce e-postayı ayırıp kalanı telefon sayıyoruz.
+        string epostaTelefon = Al(Ek16AlanAdlari.EpostaTelefon);
+        var eposta = Regex.Match(epostaTelefon, @"[^\s@]+@[^\s@]+\.[^\s@]+");
+
+        if (eposta.Success)
+        {
+            Ekle("E-posta", eposta.Value);
+            epostaTelefon = epostaTelefon.Replace(eposta.Value, "");
+        }
+
+        // Telefonu "+90" ile başlayan biçime getiriyoruz ("0 507 ..." -> "+90507...").
+        // Kontrol ekranları karşılaştırırken sadece rakamlara baktığı için biçim farkı sorun olmaz.
+        string rakamlar = Regex.Replace(epostaTelefon, @"\D", "");
+
+        if (rakamlar.Length == 11 && rakamlar.StartsWith('0'))
+        {
+            Ekle("Telefon", "+90" + rakamlar[1..]);
+        }
+        else if (rakamlar.Length == 10)
+        {
+            Ekle("Telefon", "+90" + rakamlar);
+        }
+        else
+        {
+            Ekle("Telefon", rakamlar);
+        }
+
+        return sozluk;
+    }
 
     public static bool FormatGecerli(Stream akim, string uzanti)
     {
@@ -69,6 +146,16 @@ public static class Ek16BelgeOkuyucu
             _ => ""
         };
 
+        return MetindenAlanlariAyir(metin);
+    }
+
+    // Alan adları (OCR servisleri de aynı adları kullansın diye dışarı açık).
+    public static IEnumerable<string> AlanAdlari => Alanlar.Select(a => a.Alan);
+
+    // Düz metindeki "Etiket: değer" satırlarını bulup alan sözlüğüne çevirir.
+    // PDF/Word metni de, OCR'ın okuduğu metin de aynı yöntemle ayrıştırılır.
+    public static Dictionary<string, string> MetindenAlanlariAyir(string metin)
+    {
         var degerler = new Dictionary<string, string>();
         var etiketler = string.Join("|", Alanlar.Select(a => a.Etiket));
 

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using StajEvrakSistemi.Data;
 using StajEvrakSistemi.Models;
 using StajEvrakSistemi.Services;
+using StajEvrakSistemi.Services.Ocr;
 
 namespace StajEvrakSistemi.Controllers;
 
@@ -17,17 +18,20 @@ public class EvrakController : Controller
     private readonly UserManager<IdentityUser> userManager;
     private readonly IWebHostEnvironment ortam;
     private readonly ILogger<EvrakController> logger;
+    private readonly OcrIslemKuyrugu ocrKuyrugu;
 
     public EvrakController(
         StajDbContext db,
         UserManager<IdentityUser> userManager,
         IWebHostEnvironment ortam,
-        ILogger<EvrakController> logger)
+        ILogger<EvrakController> logger,
+        OcrIslemKuyrugu ocrKuyrugu)
     {
         this.db = db;
         this.userManager = userManager;
         this.ortam = ortam;
         this.logger = logger;
+        this.ocrKuyrugu = ocrKuyrugu;
     }
 
     [HttpPost]
@@ -107,12 +111,13 @@ public class EvrakController : Controller
             };
         }
 
-        basvuru.Dosyalar.Add(new BasvuruDosyasi
+        var yeniDosya = new BasvuruDosyasi
         {
             OrijinalDosyaAdi = dosyaAdi,
             DepolamaAnahtari = anahtar,
             BoyutBayt = dosya.Length
-        });
+        };
+        basvuru.Dosyalar.Add(yeniDosya);
 
         bool dosyaOlusturuldu = false;
 
@@ -153,6 +158,9 @@ public class EvrakController : Controller
 
             return YuklemeHatasi("Evrak kaydedilemedi. Lütfen tekrar deneyin.");
         }
+
+        // Kayıt başarılı: OCR'ı arka planda başlat (öğrenci sonucu beklemez).
+        ocrKuyrugu.Ekle(new OcrIsi(yeniDosya.Id, yol));
 
         TempData["EvrakBasari"] = $"Ek-16 yüklendi. Başvuru numaranız: {basvuru.Id}";
         return RedirectToAction("Ogrenci", "Paneller");
