@@ -59,7 +59,7 @@ public async Task<IActionResult> Belge(
     {
         string yol = Path.Combine(
             ortam.ContentRootPath, "App_Data", "Evraklar", dosya.DepolamaAnahtari);
-        belge = Ek16BelgeOkuyucu.Oku(yol);
+        belge = await Ek16BelgeOkuyucu.OkuOcrIleAsync(yol);
     }
     catch (Exception hata) when (
         hata is IOException or UnauthorizedAccessException

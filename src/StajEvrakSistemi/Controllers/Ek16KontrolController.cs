@@ -144,7 +144,7 @@ var belge = new Dictionary<string, string>();
 
 try
 {
-    belge = Ek16BelgeOkuyucu.Oku(yol);
+    belge = await Ek16BelgeOkuyucu.OkuOcrIleAsync(yol);
 }
 catch (Exception hata) when (
     hata is IOException or UnauthorizedAccessException
