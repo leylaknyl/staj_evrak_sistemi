@@ -23,7 +23,8 @@ public class Ek16TabloSonucu
 public static class Ek16TabloAyirici
 {
     // anahtar: etiketin normalleştirilmiş hali (bkz. Normalle)
-    // onek: true ise etiket hücresi bu anahtarla BAŞLIYORSA eşleşir (uzun açıklamalı etiketler),
+    // onek: true ise etiket hücresi bu anahtarı İÇERİYORSA eşleşir (uzun açıklamalı etiketler;
+    //       taşan değer metni etiketin önüne eklenmiş olsa bile bulunur, örn. "İrHafta Sonu ..."),
     //       false ise hücre anahtarla TAMAMEN aynı olmalı (kısa etiketler; yanlış eşleşmeyi önler).
     private sealed record Etiket(string Anahtar, string Alan, bool Onek = false);
 
@@ -56,6 +57,7 @@ public static class Ek16TabloAyirici
         new("HIZMETALANI", Ek16AlanAdlari.HizmetAlani),
         new("TELEFONNO", Ek16AlanAdlari.IsyeriTelefon),
         new("FAKSNO", Ek16AlanAdlari.IsyeriFaks),
+        new("FAXNO", Ek16AlanAdlari.IsyeriFaks), // gerçek formda "Fax No" yazıyor
         new("EPOSTAADRESI", Ek16AlanAdlari.IsyeriEposta),
         new("WEBADRESI", Ek16AlanAdlari.IsyeriWeb),
         new("MUHENDISSAYISI", Ek16AlanAdlari.MuhendisSayisi),
@@ -180,7 +182,7 @@ public static class Ek16TabloAyirici
     }
 
     private static bool EtiketMi(string norm, Etiket etiket)
-        => etiket.Onek ? norm.StartsWith(etiket.Anahtar, StringComparison.Ordinal) : norm == etiket.Anahtar;
+        => etiket.Onek ? norm.Contains(etiket.Anahtar, StringComparison.Ordinal) : norm == etiket.Anahtar;
 
     // İşveren imza/kaşe alanı: hücrede "İmza / Kaşe" etiketinden başka bir şey varsa dolu sayılır.
     // DİKKAT: Bu bir tahmindir. El yazısı imza OCR'da metin olarak çıkmayabilir; bu durumda
@@ -250,18 +252,35 @@ public static class Ek16TabloAyirici
     }
 
     // Azure işaretli kutuları metne ":selected:" / ":unselected:" diye yazar.
-    // Sağlık statüsü hücresinde hangi numaranın işaretli olduğunu bulur ("1".."6").
+    // Sağlık statüsü hücresinde hangi numaranın işaretlendiğini bulur ("1".."6", yoksa "").
     private static string SecilenSecenek(string icerik)
     {
-        string t = icerik.Trim();
-        bool kutuOnce = t.StartsWith(":selected:", StringComparison.Ordinal) || t.StartsWith(":unselected:", StringComparison.Ordinal);
+        // 1) Azure kutuyu seçili görmüşse: "2- :selected:" ya da ":selected: 2-"
+        var sonra = Regex.Match(icerik, @"([1-6])\s*[-–]\s*(?::selected:|[☒☑✓✔])");
+        if (sonra.Success)
+        {
+            return sonra.Groups[1].Value;
+        }
 
-        // Kutu numaradan önce geliyorsa ":selected: 2-", sonra geliyorsa "2- :selected:"
-        var eslesme = kutuOnce
-            ? Regex.Match(t, @":selected:\s*(\d)")
-            : Regex.Match(t, @"(\d)\s*[-–]\s*(?::selected:|[☒☑✓✔])");
+        var once = Regex.Match(icerik, @":selected:\s*([1-6])");
+        if (once.Success)
+        {
+            return once.Groups[1].Value;
+        }
 
-        return eslesme.Success ? eslesme.Groups[1].Value : "";
+        // 2) Azure kutuyu boş görmüş ama öğrenci kutunun yanına elle işaret koymuş olabilir
+        //    (gerçek belgede "2- :unselected: +" şeklinde). Satır satır bakıp, boş kutudan
+        //    hemen sonra sadece bir işaret (+, x, ✓ ...) olan satırın numarasını alıyoruz.
+        foreach (var satir in icerik.Split('\n'))
+        {
+            var m = Regex.Match(satir, @"^\s*([1-6])\s*[-–]\s*:unselected:\s*([+xX×✗✓✔√/\\]+)\s*$");
+            if (m.Success)
+            {
+                return m.Groups[1].Value;
+            }
+        }
+
+        return "";
     }
 
     // Azure'un koyduğu kutu işaretlerini ve fazla boşlukları temizler.
