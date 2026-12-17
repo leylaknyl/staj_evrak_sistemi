@@ -14,7 +14,7 @@ public class OgretimYiliTarihKurali : DogrulamaKurali
         // Format kontrolünü OgretimYiliKurali yapıyor.
         var eslesme = Regex.Match(
             yil,
-            @"^([0-9]{4})-([0-9]{4}) (Güz|Bahar)$");
+            @"^([0-9]{4})-([0-9]{4})(?: (Güz|Bahar))?$");
 
         if (!eslesme.Success)
             yield break;

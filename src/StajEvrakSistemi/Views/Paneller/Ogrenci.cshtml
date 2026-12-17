@@ -113,6 +113,12 @@
        class="btn btn-outline-secondary btn-sm mb-2">
         Doğrulama Sonuçları
     </a>
+    <a asp-controller="OcrRapor"
+       asp-action="Goster"
+       asp-route-basvuruId="@basvuru.Id"
+       class="btn btn-outline-secondary btn-sm mb-2">
+        OCR Raporu
+    </a>
 }
     @if (basvuru.Durum == BasvuruDurumu.HataliEksik)
     {

@@ -21,6 +21,38 @@ public class AdresKurali : DogrulamaKurali
             StringSplitOptions.TrimEntries
         );
 
+        // Gerçek Ek-16 belgesinde adres virgülle bölünmeden tek satır serbest metin olarak
+        // yazılıyor (ör. "Mimar Sinan Mahallesi ... Caddesi ... No 4 Daire 3 Körfez Kocaeli").
+        // Virgül yoksa parça sırasına bakamayız; onun yerine gerekli bilgilerin adreste
+        // geçip geçmediğine bakıyoruz.
+        if (parcalar.Length == 1)
+        {
+            if (!Regex.IsMatch(adres, @"Mahalle|Mah\.|Mh\.", RegexOptions.IgnoreCase))
+            {
+                yield return new("Adres", "Adreste mahalle bulunmalıdır.");
+            }
+
+            if (!Regex.IsMatch(
+                adres,
+                @"Cadde|Caddesi|Sokak|Sokağı|Bulvar|Cd\.|Sk\.|Blv\.",
+                RegexOptions.IgnoreCase))
+            {
+                yield return new("Adres", "Adreste cadde veya sokak bulunmalıdır.");
+            }
+
+            if (!Regex.IsMatch(adres, @"\bNo\s*:?\s*\d+", RegexOptions.IgnoreCase))
+            {
+                yield return new("Adres", "Adreste bina numarası (No) bulunmalıdır.");
+            }
+
+            if (!Regex.IsMatch(adres, @"Daire\s*(?:No)?\s*:?\s*\d+", RegexOptions.IgnoreCase))
+            {
+                yield return new("Adres", "Adreste daire numarası bulunmalıdır.");
+            }
+
+            yield break;
+        }
+
         // Beklenen sıra:
         // Mahalle, Cadde/Sokak, Bina No, Daire No, İlçe/İl
         if (parcalar.Length != 5)
