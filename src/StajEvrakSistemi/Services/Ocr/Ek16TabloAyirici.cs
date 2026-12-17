@@ -289,15 +289,27 @@ public static class Ek16TabloAyirici
     {
         foreach (var h in hucreler)
         {
+            // DİKKAT: Azure bazen onay kutusunu iki satıra bölüyor. Üst hücrede onay cümlesi,
+            // hemen altındaki ayrı hücrede "Tarih: ... İmza: ..." kısmı oluyor. Öğrencinin
+            // yazdığı tarih/imza genelde alttaki hücrede olduğu için onu da hesaba katıyoruz.
             if (h.Norm.Contains("BELGEUZERINDEKIBILGILERIN"))
             {
-                sonuc.OgrenciOnayiDolu = EtiketSonrasiDolu(h.Icerik);
+                sonuc.OgrenciOnayiDolu = EtiketSonrasiDolu(h.Icerik + " " + AltHucreMetni(hucreler, h));
             }
             else if (h.Norm.StartsWith("ADI", StringComparison.Ordinal) && h.Norm.Contains("SOYADI"))
             {
-                sonuc.DanismanOnayiDolu = EtiketSonrasiDolu(h.Icerik);
+                sonuc.DanismanOnayiDolu = EtiketSonrasiDolu(h.Icerik + " " + AltHucreMetni(hucreler, h));
             }
         }
+    }
+
+    // Aynı sütunda, verilen hücrenin ALTINDAKİ hücrelerin metinlerini birleştirir
+    // (bölünmüş onay kutularının alt yarısını yakalamak için).
+    private static string AltHucreMetni(List<Hucre> hucreler, Hucre ust)
+    {
+        return string.Join(" ", hucreler
+            .Where(x => x.Sutun == ust.Sutun && x.Satir > ust.Satir)
+            .Select(x => x.Icerik));
     }
 
     // "Adı: Soyadı: Tarih: İmza:" gibi etiketli bir hücrede, etiketlerden SONRA
