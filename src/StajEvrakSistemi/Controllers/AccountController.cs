@@ -47,7 +47,7 @@ public class AccountController : Controller
 
             return View(model);
         }
-
+        //oturum acma: hesabi e postadan buluyoruz
         var result = await _signInManager.PasswordSignInAsync(
             user,
             model.Sifre,
@@ -71,7 +71,7 @@ public class AccountController : Controller
 
             return View(model);
         }
-
+       // giris basariliysa role gore yonlendiriyoruz.
         
         if (await _userManager.IsInRoleAsync(user, "Admin"))
         {

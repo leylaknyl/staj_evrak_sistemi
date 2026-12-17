@@ -8,6 +8,7 @@ public class Basvuru
     public OgrenciKaydi OgrenciKaydi { get; set; } = null!;
 
     public BasvuruDurumu Durum { get; private set; } = BasvuruDurumu.Yuklendi;
+    //kapsulleme 
     public DateTime OlusturulmaUtc { get; set; } = DateTime.UtcNow;
 
     public List<BasvuruDosyasi> Dosyalar { get; set; } = new();

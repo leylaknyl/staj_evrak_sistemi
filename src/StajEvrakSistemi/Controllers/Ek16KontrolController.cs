@@ -63,12 +63,12 @@ public async Task<IActionResult> Index(int? basvuruId)
     Ek16KontrolViewModel model,
     [FromServices] IWebHostEnvironment ortam)
     {
-
         var kullanici = await _userManager.GetUserAsync(User);
         if (kullanici is null)
         {
          return Challenge();
         }
+        //ogrenci formu gonderdiginde kurallar buradan calisir.
         model.Sonuclar = _servis.Dogrula(model.Bilgiler);
         model.HesaplananStajGunu =
             StajGunuKurali.Hesapla(model.Bilgiler);

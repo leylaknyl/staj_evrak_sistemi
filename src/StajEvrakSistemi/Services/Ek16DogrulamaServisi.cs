@@ -20,6 +20,7 @@ public abstract class DogrulamaKurali
 }
 
 // 1. TELEFON VE E-POSTA
+//kalitim
 public class IletisimKurali : DogrulamaKurali
 {
     public override IEnumerable<DogrulamaMesaji>
@@ -224,6 +225,7 @@ private readonly List<DogrulamaKurali> _kurallar =
         {
             mesajlar.AddRange(kural.KontrolEt(bilgi));
         }
+        //cok bicimlilik
 
         return mesajlar;
     }
