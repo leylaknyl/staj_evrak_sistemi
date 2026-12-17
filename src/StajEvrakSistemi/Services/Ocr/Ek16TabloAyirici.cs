@@ -123,6 +123,14 @@ public static class Ek16TabloAyirici
 
         if (yetkiliTablosuVar)
         {
+            // Bazı belgelerde Azure "İmza / Kaşe" kutusunu tablonun parçası saymıyor, tablonun
+            // dışında ayrı paragraflar olarak okuyor (el yazısı imza tek harf gibi çıkabiliyor).
+            // Tabloda bulunamadıysa paragraflara bakıyoruz.
+            if (sonuc.IsverenImzaKaseDolu is null)
+            {
+                sonuc.IsverenImzaKaseDolu = ImzaKaseParagraftan(analiz);
+            }
+
             sonuc.IsverenBilgileriDolu = IsverenDoluMu(sonuc);
         }
 
@@ -202,20 +210,106 @@ public static class Ek16TabloAyirici
         return !string.IsNullOrWhiteSpace(Temizle(kalan));
     }
 
+    // YEDEK YOL: "İmza / Kaşe" tablonun dışında, ayrı paragraflar olarak okunmuşsa.
+    // Azure'un okuma sırasına göre örnek:
+    //   "İmza / Kaşe M"                 <- etiket + (varsa) el yazısı imzanın okunan hali
+    //   "DEMO ELEKTRONİK SANAYİ ..."    <- kaşenin metni
+    //   "ÖĞRENCİNİN ONAYI" ...          <- sonraki bölüm başlığı (burada dururuz)
+    // Kural: etiketle aynı paragrafta ya da hemen ardındaki paragraflarda (tablo hücresi
+    // olmayan ve bir bölüm başlığı olmayan) metin varsa imza/kaşe dolu sayılır.
+    // Etiket hiç bulunamazsa null döneriz (bilemiyoruz).
+    private static bool? ImzaKaseParagraftan(JsonElement analiz)
+    {
+        if (!analiz.TryGetProperty("paragraphs", out var paragraflar) ||
+            paragraflar.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var liste = paragraflar.EnumerateArray()
+            .Select(p => p.TryGetProperty("content", out var c) ? c.GetString() ?? "" : "")
+            .ToList();
+
+        int etiketSirasi = liste.FindIndex(
+            p => Normalle(p).StartsWith("IMZAKASE", StringComparison.Ordinal));
+
+        if (etiketSirasi < 0)
+        {
+            return null;
+        }
+
+        // 1) Etiketle aynı paragrafta fazladan bir şey var mı? ("İmza / Kaşe M" -> "M")
+        string ayniParagraf = Regex.Replace(
+            liste[etiketSirasi], @"[İIiı]mza\s*/\s*Ka[şs]e", "", RegexOptions.IgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(Temizle(ayniParagraf)))
+        {
+            return true;
+        }
+
+        // 2) Tablo hücrelerinin metinleri: bunlar kaşe metni olamaz (örn. "Telefon No").
+        var hucreMetinleri = new HashSet<string>();
+
+        if (analiz.TryGetProperty("tables", out var tablolar) && tablolar.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var tablo in tablolar.EnumerateArray())
+            {
+                foreach (var h in HucreleriOku(tablo))
+                {
+                    hucreMetinleri.Add(h.Norm);
+                }
+            }
+        }
+
+        // 3) Etiketten sonraki birkaç paragrafa bak.
+        for (int j = etiketSirasi + 1; j < liste.Count && j <= etiketSirasi + 4; j++)
+        {
+            string norm = Normalle(liste[j]);
+
+            if (norm.Length == 0 || hucreMetinleri.Contains(norm))
+            {
+                continue; // boş ya da bir tablo hücresinin metni, atla
+            }
+
+            if (norm.StartsWith("OGRENCININONAYI", StringComparison.Ordinal) ||
+                norm.StartsWith("STAJDANISMANI", StringComparison.Ordinal) ||
+                norm.StartsWith("ONEMLINOT", StringComparison.Ordinal))
+            {
+                return false; // sonraki bölüme geldik, arada kaşe metni yoktu
+            }
+
+            return true; // tablo dışı, başlık olmayan metin = kaşe metni
+        }
+
+        return false;
+    }
+
     // Öğrenci ve staj danışmanı onay kutuları: şartnameye göre BOŞ olmalı.
     private static void OnaylariOku(List<Hucre> hucreler, Ek16TabloSonucu sonuc)
     {
         foreach (var h in hucreler)
         {
+            // DİKKAT: Azure bazen onay kutusunu iki satıra bölüyor. Üst hücrede onay cümlesi,
+            // hemen altındaki ayrı hücrede "Tarih: ... İmza: ..." kısmı oluyor. Öğrencinin
+            // yazdığı tarih/imza genelde alttaki hücrede olduğu için onu da hesaba katıyoruz.
             if (h.Norm.Contains("BELGEUZERINDEKIBILGILERIN"))
             {
-                sonuc.OgrenciOnayiDolu = EtiketSonrasiDolu(h.Icerik);
+                sonuc.OgrenciOnayiDolu = EtiketSonrasiDolu(h.Icerik + " " + AltHucreMetni(hucreler, h));
             }
             else if (h.Norm.StartsWith("ADI", StringComparison.Ordinal) && h.Norm.Contains("SOYADI"))
             {
-                sonuc.DanismanOnayiDolu = EtiketSonrasiDolu(h.Icerik);
+                sonuc.DanismanOnayiDolu = EtiketSonrasiDolu(h.Icerik + " " + AltHucreMetni(hucreler, h));
             }
         }
+    }
+
+    // Aynı sütunda, verilen hücrenin ALTINDAKİ hücrelerin metinlerini birleştirir
+    // (bölünmüş onay kutularının alt yarısını yakalamak için).
+    private static string AltHucreMetni(List<Hucre> hucreler, Hucre ust)
+    {
+        return string.Join(" ", hucreler
+            .Where(x => x.Sutun == ust.Sutun && x.Satir > ust.Satir)
+            .Select(x => x.Icerik));
     }
 
     // "Adı: Soyadı: Tarih: İmza:" gibi etiketli bir hücrede, etiketlerden SONRA
