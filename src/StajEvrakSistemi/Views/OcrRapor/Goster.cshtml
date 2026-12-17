@@ -1,0 +1,202 @@
+@model StajEvrakSistemi.ViewModels.OcrRaporViewModel
+
+@{
+    ViewData["Title"] = "OCR ve Doğrulama Raporu";
+
+    // Başvuru durumunun Türkçe karşılığı
+    string durumMetni = Model.Durum switch
+    {
+        BasvuruDurumu.Yuklendi => "Yüklendi",
+        BasvuruDurumu.Inceleniyor => "İnceleniyor",
+        BasvuruDurumu.HataliEksik => "Hatalı/Eksik",
+        BasvuruDurumu.Onaylandi => "Onaylandı",
+        BasvuruDurumu.Tamamlandi => "Tamamlandı",
+        _ => Model.Durum.ToString()
+    };
+
+    var rapor = Model.Rapor;
+    bool adminMi = User.IsInRole("Admin");
+}
+
+<h2>OCR ve Doğrulama Raporu</h2>
+<p class="mb-1"><strong>Başvuru No:</strong> @Model.BasvuruId</p>
+<p class="mb-1"><strong>Dosya:</strong> @Model.DosyaAdi</p>
+<p><strong>Durum:</strong> @durumMetni</p>
+
+@if (rapor is null)
+{
+    <div class="alert alert-info">
+        Belge hâlâ okunuyor (OCR işleniyor). Birkaç saniye sonra sayfayı yenileyin.
+    </div>
+    <a asp-action="Goster" asp-route-basvuruId="@Model.BasvuruId"
+       class="btn btn-outline-primary">Yenile</a>
+}
+else if (!rapor.OcrBasarili)
+{
+    <div class="alert alert-danger">
+        Belge okunamadı: @(rapor.OcrHatasi ?? "bilinmeyen hata")
+    </div>
+}
+else
+{
+    // OCR'ın belgeden okuduğu alanlar ve imza/onay durumları
+    var ocr = rapor.Ocr!;
+
+    // İmza, kaşe ve onay alanları: şartnameye göre öğrenci ve danışman kısmı BOŞ,
+    // işveren kısmı DOLU olmalı. (başlık, tespit edilen değer, olması gereken değer)
+    var onaylar = new (string Baslik, bool? Tespit, bool Beklenen)[]
+    {
+        ("Öğrenci onay alanı", ocr.OgrenciOnayiDolu, false),
+        ("Staj danışmanı onay alanı", ocr.DanismanOnayiDolu, false),
+        ("İşveren imzası", ocr.IsverenImzasiVar, true),
+        ("İşveren kaşesi", ocr.IsverenKasesiVar, true),
+        ("İşveren bölümü (tüm bilgiler)", ocr.IsverenBilgileriDolu, true)
+    };
+
+    <div>
+    @* 1) Özet: kaç hata, kaç uyarı? *@
+    @if (!rapor.HataVar && rapor.UyariSayisi == 0)
+    {
+        <div class="alert alert-success">Belgede hata veya uyarı bulunamadı.</div>
+    }
+    else if (!rapor.HataVar)
+    {
+        <div class="alert alert-warning">
+            Hata yok, @rapor.UyariSayisi uyarı var.
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-danger">
+            Belgede <strong>@rapor.HataSayisi hata</strong>
+            @if (rapor.UyariSayisi > 0)
+            {
+                <text> ve @rapor.UyariSayisi uyarı</text>
+            }
+            bulundu. Bu belge düzeltilip yeniden yüklenmelidir.
+        </div>
+    }
+
+    @* 2) İmza, kaşe ve onay alanları *@
+    <h4 class="mt-4">İmza, Kaşe ve Onay Alanları</h4>
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr>
+                <th>Alan</th>
+                <th>Belgede</th>
+                <th>Olması gereken</th>
+                <th>Sonuç</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var onay in onaylar)
+            {
+                <tr>
+                    <td>@onay.Baslik</td>
+                    <td>@(onay.Tespit is null ? "Tespit edilemedi" : onay.Tespit.Value ? "Dolu" : "Boş")</td>
+                    <td>@(onay.Beklenen ? "Dolu" : "Boş")</td>
+                    <td>
+                        @if (onay.Tespit is null)
+                        {
+                            <span class="badge bg-warning text-dark">Belirsiz</span>
+                        }
+                        else if (onay.Tespit.Value == onay.Beklenen)
+                        {
+                            <span class="badge bg-success">Uygun</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-danger">Uygun değil</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @* 3) Kural sonuçları: hangi kural neden tutmadı? *@
+    <h4 class="mt-4">Doğrulama Sonuçları</h4>
+    @if (rapor.Mesajlar.Count == 0)
+    {
+        <p class="text-muted">Tüm kurallar sağlandı.</p>
+    }
+    else
+    {
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th style="width: 110px">Tür</th>
+                    <th style="width: 220px">Alan</th>
+                    <th>Açıklama</th>
+                </tr>
+            </thead>
+            <tbody>
+                @* Önce hatalar, sonra uyarılar gösterilir. *@
+                @foreach (var mesaj in rapor.Mesajlar.OrderBy(m => m.UyariMi))
+                {
+                    <tr>
+                        <td>
+                            @if (mesaj.UyariMi)
+                            {
+                                <span class="badge bg-warning text-dark">Uyarı</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">Hata</span>
+                            }
+                        </td>
+                        <td>@mesaj.Alan</td>
+                        <td>@mesaj.Mesaj</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @* 4) OCR'ın belgeden okuduğu bütün alanlar (kontrol amaçlı, kapalı gelir). *@
+    <details class="mt-4 mb-4">
+        <summary>Belgeden okunan alanlar (@ocr.Alanlar.Count) &middot; Okuyan servis: @rapor.Saglayici</summary>
+        <table class="table table-sm mt-2">
+            <thead>
+                <tr>
+                    <th>Alan</th>
+                    <th>Okunan değer</th>
+                    <th>Durum</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var alan in ocr.Alanlar)
+                {
+                    <tr>
+                        <td>@alan.Ad</td>
+                        <td>@(alan.Dolu ? alan.Deger : "—")</td>
+                        <td>
+                            @if (alan.Dolu)
+                            {
+                                <span class="badge bg-success">Dolu</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Boş</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </details>
+    </div>
+}
+
+@if (adminMi)
+{
+    <a asp-controller="AdminBasvuru" asp-action="Index" class="btn btn-outline-secondary">
+        Başvurulara Dön
+    </a>
+}
+else
+{
+    <a asp-controller="Paneller" asp-action="Ogrenci" class="btn btn-outline-secondary">
+        Öğrenci Paneline Dön
+    </a>
+}

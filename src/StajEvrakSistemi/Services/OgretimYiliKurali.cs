@@ -22,15 +22,16 @@ public class OgretimYiliKurali : DogrulamaKurali
         }
 
         // 2. Yazım biçimi doğru mu?
+        // Gerçek Ek-16'da sadece "2025-2026" yazıyor; dönem (Güz/Bahar) isteğe bağlı.
         var eslesme = Regex.Match(
             yil,
-            @"^([0-9]{4})-([0-9]{4}) (Güz|Bahar)$");
+            @"^([0-9]{4})-([0-9]{4})(?: (Güz|Bahar))?$");
 
         if (!eslesme.Success)
         {
             yield return new(
                 "OgretimYili",
-                "Öğretim yılı 2026-2027 Bahar biçiminde olmalı.");
+                "Öğretim yılı 2025-2026 ya da 2026-2027 Bahar biçiminde olmalı.");
 
             yield break;
         }
