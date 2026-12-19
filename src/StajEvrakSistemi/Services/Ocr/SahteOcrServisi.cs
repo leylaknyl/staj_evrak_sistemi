@@ -29,7 +29,8 @@ public class SahteOcrServisi : IOcrServisi
             (Ek16AlanAdlari.AdSoyad, "Test Öğrenci"),
             (Ek16AlanAdlari.DogumTarihi, "12.05.2004"),
             (Ek16AlanAdlari.OgrenciNo, "250229001"),
-            (Ek16AlanAdlari.Adres, "Yenimahalle Mah. Atatürk Cad. No:12 Daire:3 İzmit/Kocaeli"),
+            // Adres kuralı "Cad." kısaltmasını değil "Cadde/Caddesi/Cd." yazımını arar; örnek veri buna uyduruldu.
+            (Ek16AlanAdlari.Adres, "Yenimahalle Mah. Atatürk Caddesi No:12 Daire:3 İzmit/Kocaeli"),
             (Ek16AlanAdlari.Bolum, "Yazılım Mühendisliği"),
             (Ek16AlanAdlari.OncekiStajGunu, "0"),
             (Ek16AlanAdlari.OgretimYili, "2026-2027 Bahar"),
@@ -48,7 +49,8 @@ public class SahteOcrServisi : IOcrServisi
             (Ek16AlanAdlari.YurtdisiStaj, "H"),
             (Ek16AlanAdlari.StajBaslama, "15.03.2027"),
             (Ek16AlanAdlari.StajBitis, "15.04.2027"),
-            (Ek16AlanAdlari.StajGunSayisi, "20"),
+            // 15.03.2027 - 15.04.2027 arası hesaplanan iş günü 24; kural belgedeki sayıyla karşılaştırır.
+            (Ek16AlanAdlari.StajGunSayisi, "24"),
             (Ek16AlanAdlari.HaftaSonu, "H"),
             (Ek16AlanAdlari.CalisanSayisi, "25"),
             (Ek16AlanAdlari.UcretAliyor, "H"),

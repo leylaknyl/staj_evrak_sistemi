@@ -27,6 +27,12 @@ namespace StajEvrakSistemi.Migrations.Staj
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("GoogleFormGonderimUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GoogleFormHatasi")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("GoogleFormUrl")
                         .HasColumnType("TEXT");
 
