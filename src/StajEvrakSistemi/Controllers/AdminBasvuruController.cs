@@ -393,13 +393,4 @@ private static void YerelBelgeyiSil(
             TempData["Hata"] = $"Başvuru {id} tamamlandı, ancak Google Form'a gönderilemedi: {sonuc.Mesaj}";
         }
     }
-
-    // Gönderim başarısız olduysa admin bu işlemle yeniden dener (yalnızca Tamamlandı başvurular için).
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> FormaYenidenGonder(int id)
-    {
-        await FormaGonderVeBildir(id);
-        return RedirectToAction(nameof(Tamamlananlar));
-    }
 }

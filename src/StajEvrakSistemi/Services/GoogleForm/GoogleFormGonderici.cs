@@ -89,17 +89,11 @@ public class GoogleFormGonderici
             var eslesmeyenler = new List<string>();
             var eslesmeyenZorunlular = new List<string>();
 
-            int doldurulan = 0;
-
             foreach (var soru in sorular)
             {
                 string? deger = DegerBul(soru, normalDegerler);
 
-                // Tarih sorularında Google değeri üç parça ister: yıl, ay, gün.
-                DateTime tarih = default;
-                bool tarihGecerli = soru.Tur == 9 && deger is not null && TarihAyristir(deger, out tarih);
-
-                if (deger is null || (soru.Tur == 9 && !tarihGecerli))
+                if (deger is null)
                 {
                     eslesmeyenler.Add(soru.Baslik);
                     if (soru.Zorunlu)
@@ -109,18 +103,7 @@ public class GoogleFormGonderici
                     continue;
                 }
 
-                if (soru.Tur == 9)
-                {
-                    gonderilecek.Add(new KeyValuePair<string, string>($"entry.{soru.GirisNo}_year", tarih.Year.ToString()));
-                    gonderilecek.Add(new KeyValuePair<string, string>($"entry.{soru.GirisNo}_month", tarih.Month.ToString()));
-                    gonderilecek.Add(new KeyValuePair<string, string>($"entry.{soru.GirisNo}_day", tarih.Day.ToString()));
-                }
-                else
-                {
-                    gonderilecek.Add(new KeyValuePair<string, string>($"entry.{soru.GirisNo}", deger));
-                }
-
-                doldurulan++;
+                gonderilecek.Add(new KeyValuePair<string, string>($"entry.{soru.GirisNo}", deger));
             }
 
             // Zorunlu bir soruya değer bulamadıysak Google zaten kabul etmez; boşuna istek atmayalım.
@@ -164,6 +147,7 @@ public class GoogleFormGonderici
                     eslesmeyenler);
             }
 
+            int doldurulan = gonderilecek.Count - 1; // fvv sayılmaz
             string mesaj = $"Form yanıtı gönderildi ({doldurulan} soru dolduruldu).";
             if (eslesmeyenler.Count > 0)
             {
@@ -380,8 +364,7 @@ public class GoogleFormGonderici
         }
 
         // Yalnızca metin ve seçmeli türleri dolduruyoruz (tarih, saat, dosya, ölçek vb. atlanır).
-        // (9 = tarih: değer metin olarak bulunur, gönderirken yıl/ay/gün'e ayrılır.)
-        bool metinTuru = soru.Tur is 0 or 1 or 9;
+        bool metinTuru = soru.Tur is 0 or 1;
         bool secmeliTur = soru.Tur is 2 or 3 or 4;
         if (!metinTuru && !secmeliTur)
         {
@@ -433,17 +416,6 @@ public class GoogleFormGonderici
         }
 
         return null;
-    }
-
-    // "15.03.2027" gibi tarihleri okur (Ek-16'daki biçim GG.AA.YYYY).
-    private static bool TarihAyristir(string metin, out DateTime tarih)
-    {
-        return DateTime.TryParseExact(
-            metin.Trim(),
-            new[] { "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd", "dd/MM/yyyy" },
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out tarih);
     }
 
     // Karşılaştırma için: Türkçe küçük harf, aksanları sadeleştir, harf/rakam dışını at.

@@ -9,11 +9,6 @@
 
     @await Html.PartialAsync("_AdminSekmeler", "tum")
 
-    @if (TempData["Bilgi"] is string bilgi)
-    {
-        <div class="alert alert-success">@bilgi</div>
-    }
-
     @if (TempData["Hata"] is string hata)
     {
         <div class="alert alert-warning">@hata</div>
@@ -53,24 +48,7 @@
                             <td>@basvuru.Id</td>
                             <td>@basvuru.OgrenciKaydi.OgrenciNo</td>
                             <td>@basvuru.OgrenciKaydi.AdSoyad</td>
-                            <td>
-                                @durumMetni
-                                @if (basvuru.Durum == BasvuruDurumu.Tamamlandi)
-                                {
-                                    if (basvuru.GoogleFormGonderimUtc is not null)
-                                    {
-                                        <div class="small text-success">Google Form'a gönderildi</div>
-                                    }
-                                    else if (!string.IsNullOrEmpty(basvuru.GoogleFormHatasi))
-                                    {
-                                        <div class="small text-danger">@basvuru.GoogleFormHatasi</div>
-                                    }
-                                }
-                                else if (basvuru.Durum == BasvuruDurumu.Onaylandi && string.IsNullOrEmpty(basvuru.GoogleFormUrl))
-                                {
-                                    <div class="small text-warning">Öğrenci Google Form adresi girmedi</div>
-                                }
-                            </td>
+                            <td>@durumMetni</td>
                             <td>
                                 <a asp-action="Belge" asp-route-id="@basvuru.Id"
    class="btn btn-outline-primary btn-sm">
@@ -109,17 +87,6 @@
                                         <input type="hidden" name="id" value="@basvuru.Id" />
                                         <button type="submit" class="btn btn-success btn-sm">
                                             Tamamla
-                                        </button>
-                                    </form>
-                                }
-                                else if (basvuru.Durum == BasvuruDurumu.Tamamlandi &&
-                                         basvuru.GoogleFormGonderimUtc is null &&
-                                         !string.IsNullOrEmpty(basvuru.GoogleFormUrl))
-                                {
-                                    <form asp-action="FormaYenidenGonder" method="post">
-                                        <input type="hidden" name="id" value="@basvuru.Id" />
-                                        <button type="submit" class="btn btn-outline-primary btn-sm">
-                                            Google Form'a Yeniden Gönder
                                         </button>
                                     </form>
                                 }

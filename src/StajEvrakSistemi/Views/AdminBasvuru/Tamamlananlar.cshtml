@@ -30,21 +30,16 @@
     }
     else
     {
-        @* Tek form: seçilen satırlardan Ek-17 üretir. Satırdaki "Yeniden Gönder" düğmesi aynı formu
-           formaction ile başka bir adrese gönderir (form içinde form açılamadığı için). *@
+        @* Seçilen satırlardan Ek-17 üretilir (şartname 4.7). *@
         <form asp-action="Ek17Uret" method="post">
             <div class="table-responsive">
                 <table class="table table-striped align-middle">
                     <thead>
                         <tr>
-                            <th scope="col">
-                                <input type="checkbox" class="form-check-input" id="tumunuSec"
-                                       title="Tümünü seç" aria-label="Tümünü seç" />
-                            </th>
+                            <th scope="col">Seç</th>
                             <th scope="col">Başvuru No</th>
                             <th scope="col">Öğrenci No</th>
                             <th scope="col">Ad Soyad</th>
-                            <th scope="col">Google Form</th>
                             <th scope="col">İşlem</th>
                         </tr>
                     </thead>
@@ -53,7 +48,7 @@
                         {
                             <tr>
                                 <td>
-                                    <input type="checkbox" class="form-check-input satir-sec"
+                                    <input type="checkbox" class="form-check-input"
                                            name="secilenler" value="@basvuru.Id"
                                            aria-label="Başvuru @basvuru.Id seç" />
                                 </td>
@@ -61,31 +56,10 @@
                                 <td>@basvuru.OgrenciKaydi.OgrenciNo</td>
                                 <td>@basvuru.OgrenciKaydi.AdSoyad</td>
                                 <td>
-                                    @if (basvuru.GoogleFormGonderimUtc is not null)
-                                    {
-                                        <span class="text-success">Gönderildi</span>
-                                    }
-                                    else if (!string.IsNullOrEmpty(basvuru.GoogleFormHatasi))
-                                    {
-                                        <div class="small text-danger">@basvuru.GoogleFormHatasi</div>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-muted">Gönderilmedi</span>
-                                    }
-                                </td>
-                                <td>
                                     <a asp-action="Belge" asp-route-id="@basvuru.Id"
                                        class="btn btn-outline-primary btn-sm">Belgeyi İncele</a>
                                     <a asp-controller="OcrRapor" asp-action="Goster" asp-route-basvuruId="@basvuru.Id"
                                        class="btn btn-outline-secondary btn-sm">OCR Raporu</a>
-                                    @if (basvuru.GoogleFormGonderimUtc is null && !string.IsNullOrEmpty(basvuru.GoogleFormUrl))
-                                    {
-                                        <button type="submit" class="btn btn-outline-primary btn-sm"
-                                                formaction="@Url.Action("FormaYenidenGonder", "AdminBasvuru", new { id = basvuru.Id })">
-                                            Google Form'a Yeniden Gönder
-                                        </button>
-                                    }
                                 </td>
                             </tr>
                         }
@@ -122,14 +96,3 @@
         Admin Paneline Dön
     </a>
 </div>
-
-@section Scripts {
-    <script>
-        // Başlıktaki kutu tüm satır kutularını işaretler / kaldırır.
-        document.getElementById('tumunuSec')?.addEventListener('change', function (e) {
-            document.querySelectorAll('.satir-sec').forEach(function (kutu) {
-                kutu.checked = e.target.checked;
-            });
-        });
-    </script>
-}
