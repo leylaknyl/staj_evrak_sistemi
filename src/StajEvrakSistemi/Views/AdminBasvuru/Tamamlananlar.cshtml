@@ -1,0 +1,98 @@
+@model IReadOnlyList<Basvuru>
+
+@{
+    ViewData["Title"] = "Tamamlanan Başvurular";
+}
+
+<div class="container mt-4">
+    <h1>Belge Başvuruları</h1>
+
+    @await Html.PartialAsync("_AdminSekmeler", "tamamlanan")
+
+    @if (TempData["Bilgi"] is string bilgi)
+    {
+        <div class="alert alert-success">@bilgi</div>
+    }
+
+    @if (TempData["Hata"] is string hata)
+    {
+        <div class="alert alert-warning">@hata</div>
+    }
+
+    <p class="text-muted">
+        Tamamlanan başvurular öğrenci tarafından değiştirilemez ve silinemez; belge güncelleme ve silme
+        yalnızca "Belgeyi İncele" sayfasından admin tarafından yapılır.
+    </p>
+
+    @if (Model.Count == 0)
+    {
+        <p class="text-muted">Henüz tamamlanan başvuru bulunmuyor.</p>
+    }
+    else
+    {
+        @* Seçilen satırlardan Ek-17 üretilir (şartname 4.7). *@
+        <form asp-action="Ek17Uret" method="post">
+            <div class="table-responsive">
+                <table class="table table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Seç</th>
+                            <th scope="col">Başvuru No</th>
+                            <th scope="col">Öğrenci No</th>
+                            <th scope="col">Ad Soyad</th>
+                            <th scope="col">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var basvuru in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input"
+                                           name="secilenler" value="@basvuru.Id"
+                                           aria-label="Başvuru @basvuru.Id seç" />
+                                </td>
+                                <td>@basvuru.Id</td>
+                                <td>@basvuru.OgrenciKaydi.OgrenciNo</td>
+                                <td>@basvuru.OgrenciKaydi.AdSoyad</td>
+                                <td>
+                                    <a asp-action="Belge" asp-route-id="@basvuru.Id"
+                                       class="btn btn-outline-primary btn-sm">Belgeyi İncele</a>
+                                    <a asp-controller="OcrRapor" asp-action="Goster" asp-route-basvuruId="@basvuru.Id"
+                                       class="btn btn-outline-secondary btn-sm">OCR Raporu</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h2 class="h5">Ek-17 Staj Başvuru Listesi (Excel)</h2>
+                    <p class="text-muted small mb-3">
+                        Yukarıda işaretlediğiniz tamamlanmış başvurulardan Ek-17 oluşturulur.
+                        Aşağıdaki iki alan listenin altındaki "Düzenleyenin Adı-Soyadı" ve "Telefon" satırlarına yazılır.
+                    </p>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label for="duzenleyenAdSoyad" class="form-label">Düzenleyenin adı-soyadı</label>
+                            <input type="text" class="form-control" id="duzenleyenAdSoyad"
+                                   name="duzenleyenAdSoyad" maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="telefon" class="form-label">Telefon</label>
+                            <input type="text" class="form-control" id="telefon"
+                                   name="telefon" maxlength="30" />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success">Seçilenlerden Ek-17 Oluştur (.xlsx)</button>
+                </div>
+            </div>
+        </form>
+    }
+
+    <a asp-controller="Paneller" asp-action="Admin" class="btn btn-outline-secondary">
+        Admin Paneline Dön
+    </a>
+</div>
