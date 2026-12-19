@@ -46,6 +46,8 @@ builder.Services.AddHttpClient<GoogleFormGonderici>(istemci =>
 });
 // GoogleFormAktarimServisi: veritabanı + OCR sonucunu toplayıp göndericiye verir. Scoped: her istekte yeni.
 builder.Services.AddScoped<GoogleFormAktarimServisi>();
+// BasvuruBilgiToplayici: OCR alanları + öğrenci kaydından bilgileri toplar (Google Form ve Ek-17 ortak kullanır).
+builder.Services.AddScoped<BasvuruBilgiToplayici>();
 
 var authDbPath = Path.Combine(
     builder.Environment.ContentRootPath, "auth.db");
