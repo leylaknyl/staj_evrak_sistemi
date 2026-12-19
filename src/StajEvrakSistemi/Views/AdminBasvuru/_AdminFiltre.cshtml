@@ -1,0 +1,67 @@
+@* Admin başvuru listelerinin üstündeki filtre formu (Gün 5): durum, öğrenci, tarih aralığı, bölüm.
+   Form GET ile bulunduğu sayfanın adresine gönderilir; seçilen değerler adreste (sorgu dizesi) tutulur.
+   Veriler controller'dan ViewData ile gelir: Filtre, DurumSecilebilir, Bolumler. *@
+@using StajEvrakSistemi.Models
+@using StajEvrakSistemi.ViewModels
+@{
+    var filtre = ViewData["Filtre"] as BasvuruFiltre ?? new BasvuruFiltre();
+    var durumSecilebilir = ViewData["DurumSecilebilir"] is true;
+    var bolumler = ViewData["Bolumler"] as List<string> ?? new List<string>();
+}
+
+<form method="get" class="card card-body mb-3">
+    <div class="row g-2 align-items-end">
+
+        @if (durumSecilebilir)
+        {
+            <div class="col-md-2">
+                <label for="Durum" class="form-label">Durum</label>
+                <select id="Durum" name="Durum" class="form-select">
+                    <option value="">Tümü</option>
+                    <option value="@BasvuruDurumu.Yuklendi" selected="@(filtre.Durum == BasvuruDurumu.Yuklendi)">Yüklendi</option>
+                    <option value="@BasvuruDurumu.Inceleniyor" selected="@(filtre.Durum == BasvuruDurumu.Inceleniyor)">İnceleniyor</option>
+                    <option value="@BasvuruDurumu.HataliEksik" selected="@(filtre.Durum == BasvuruDurumu.HataliEksik)">Hatalı / Eksik</option>
+                    <option value="@BasvuruDurumu.Onaylandi" selected="@(filtre.Durum == BasvuruDurumu.Onaylandi)">Onaylandı</option>
+                </select>
+            </div>
+        }
+
+        <div class="col-md-3">
+            <label for="Ogrenci" class="form-label">Öğrenci (no ya da ad)</label>
+            <input id="Ogrenci" name="Ogrenci" type="text" class="form-control"
+                   value="@filtre.Ogrenci" />
+        </div>
+
+        <div class="col-md-2">
+            <label for="BaslangicTarihi" class="form-label">Başlangıç tarihi</label>
+            <input id="BaslangicTarihi" name="BaslangicTarihi" type="date" class="form-control"
+                   value="@(filtre.BaslangicTarihi?.ToString("yyyy-MM-dd"))" />
+        </div>
+
+        <div class="col-md-2">
+            <label for="BitisTarihi" class="form-label">Bitiş tarihi</label>
+            <input id="BitisTarihi" name="BitisTarihi" type="date" class="form-control"
+                   value="@(filtre.BitisTarihi?.ToString("yyyy-MM-dd"))" />
+        </div>
+
+        <div class="col-md-3">
+            <label for="Bolum" class="form-label">Bölüm</label>
+            <select id="Bolum" name="Bolum" class="form-select">
+                <option value="">Tümü</option>
+                @foreach (var bolum in bolumler)
+                {
+                    <option value="@bolum" selected="@(filtre.Bolum == bolum)">@bolum</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-12 mt-2">
+            <button type="submit" class="btn btn-primary btn-sm">Filtrele</button>
+            @if (!filtre.Bos)
+            {
+                @* Adresteki filtre değerlerini silerek aynı sayfaya döner. *@
+                <a href="@Context.Request.Path" class="btn btn-outline-secondary btn-sm">Temizle</a>
+            }
+        </div>
+    </div>
+</form>
