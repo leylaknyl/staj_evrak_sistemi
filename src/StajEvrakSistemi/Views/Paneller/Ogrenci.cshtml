@@ -3,6 +3,11 @@
 
 @{
     ViewData["Title"] = "Öğrenci Paneli";
+
+    // Google Form adresi kaydedilirken controller'dan gelen mesajlar (TempData bir kez okunur).
+    // Uyarı varsa aşağıdaki pop-up (modal) açılır, başarı mesajı kartın içinde gösterilir.
+    string? googleFormUyari = TempData["GoogleFormUyari"] as string;
+    string? googleFormBasari = TempData["GoogleFormBasari"] as string;
 }
 
 <div class="container mt-4">
@@ -148,6 +153,85 @@
         </div>
     </section>
 }
+    @if (Model.Ogrenci is not null && Model.Basvurular.Count > 0)
+    {
+        <section class="card mb-4">
+            <div class="card-body">
+                <h5>Staj Evrağı Teslim Google Form'u</h5>
+                <p class="text-muted">
+                    Staj evrağınızı teslim edeceğiniz Google Form'un adresini girin.
+                    Adres kaydedilmeden önce kontrol edilir. Başvurunuz "Tamamlandı"
+                    olunca belgenizdeki bilgiler bu forma otomatik kaydedilir.
+                </p>
+
+                @if (googleFormBasari is not null)
+                {
+                    <div class="alert alert-success">@googleFormBasari</div>
+                }
+
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Başvuru No</th>
+                                <th scope="col">Google Form adresi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var satir in Model.Basvurular)
+                            {
+                                <tr>
+                                    <td>@satir.Id</td>
+                                    <td>
+                                        @if (satir.Durum == StajEvrakSistemi.Models.BasvuruDurumu.Tamamlandi)
+                                        {
+                                            @* Tamamlanan başvuru değiştirilemez: sadece gösteriyoruz. *@
+                                            <span>@(satir.GoogleFormUrl ?? "Girilmedi")</span>
+                                        }
+                                        else
+                                        {
+                                            @* type="text": tarayıcının kendi kontrolü yerine bizim sunucu kontrolümüz ve pop-up çalışsın. *@
+                                            <form asp-controller="GoogleForm" asp-action="Kaydet"
+                                                  method="post" class="d-flex gap-2">
+                                                <input type="hidden" name="basvuruId" value="@satir.Id" />
+                                                <input type="text" name="formUrl"
+                                                       class="form-control form-control-sm"
+                                                       value="@satir.GoogleFormUrl"
+                                                       placeholder="https://docs.google.com/forms/..." />
+                                                <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (googleFormUyari is not null)
+    {
+        @* Pop-up (Bootstrap modal): adres geçersizse ekranda uyarı çıkar (şartname 4.6). *@
+        <div class="modal fade" id="googleFormUyariModal" tabindex="-1"
+             aria-labelledby="googleFormUyariBaslik" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title" id="googleFormUyariBaslik">Google Form adresi kaydedilemedi</h5>
+                        <button type="button" class="btn-close btn-close-white"
+                                data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body">@googleFormUyari</div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tamam</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
     <div class="row g-3">
 
         <div class="col-md-6">
@@ -204,3 +288,15 @@
 
     </div>
 </div>
+
+@section Scripts {
+    @if (googleFormUyari is not null)
+    {
+        <script>
+            // Sayfa yüklenince uyarı pop-up'ını aç.
+            document.addEventListener('DOMContentLoaded', function () {
+                new bootstrap.Modal(document.getElementById('googleFormUyariModal')).show();
+            });
+        </script>
+    }
+}

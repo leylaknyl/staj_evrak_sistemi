@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using StajEvrakSistemi.Data;
 using StajEvrakSistemi.Services;
 using StajEvrakSistemi.Services.Ocr;
+using StajEvrakSistemi.Services.GoogleForm;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,16 @@ else
 
 builder.Services.AddSingleton<OcrIslemKuyrugu>();
 builder.Services.AddHostedService<OcrArkaPlanServisi>();
+
+// Google Form adresini kontrol eden servis (şartname 4.6).
+// AddHttpClient: HttpClient'ı doğru yönetir; zaman aşımı ve başlıkları burada bir kez ayarlıyoruz.
+builder.Services.AddHttpClient<GoogleFormUrlDogrulayici>(istemci =>
+{
+    istemci.Timeout = TimeSpan.FromSeconds(10);
+    istemci.DefaultRequestHeaders.UserAgent.ParseAdd(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+    istemci.DefaultRequestHeaders.AcceptLanguage.ParseAdd("tr-TR,tr;q=0.9");
+});
 
 var authDbPath = Path.Combine(
     builder.Environment.ContentRootPath, "auth.db");

@@ -24,4 +24,5 @@ public class AdminPanelViewModel
 public record OgrenciBasvuruSatiri(
     int Id,
     string? DosyaAdi,
-    StajEvrakSistemi.Models.BasvuruDurumu Durum);
+    StajEvrakSistemi.Models.BasvuruDurumu Durum,
+    string? GoogleFormUrl);

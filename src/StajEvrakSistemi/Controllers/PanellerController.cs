@@ -62,7 +62,8 @@ if (ogrenciKaydi is not null)
                 .OrderByDescending(d => d.Id)
                 .Select(d => d.OrijinalDosyaAdi)
                 .FirstOrDefault(),
-            b.Durum))
+            b.Durum,
+            b.GoogleFormUrl))
         .ToListAsync();
 }
 

@@ -11,7 +11,25 @@ public class Basvuru
     //kapsulleme 
     public DateTime OlusturulmaUtc { get; set; } = DateTime.UtcNow;
 
+    // Öğrencinin girdiği "staj evrağı teslim" Google Form adresi (şartname 4.6).
+    // private set: adres dışarıdan doğrudan atanamaz; sadece aşağıdaki GoogleFormUrlBelirle
+    // ile, yani kontrolden geçtikten sonra atanır. Bu da kapsüllemenin (encapsulation) bir örneği.
+    public string? GoogleFormUrl { get; private set; }
+
     public List<BasvuruDosyasi> Dosyalar { get; set; } = new();
+
+    // Kontrolden geçmiş Google Form adresini kaydeder.
+    // Tamamlandı durumundaki başvuru bir daha değiştirilemez (şartname 5), o yüzden false döner.
+    public bool GoogleFormUrlBelirle(string url)
+    {
+        if (Durum == BasvuruDurumu.Tamamlandi)
+        {
+            return false;
+        }
+
+        GoogleFormUrl = url;
+        return true;
+    }
 
     public bool DurumDegistir(BasvuruDurumu yeniDurum)
     {
