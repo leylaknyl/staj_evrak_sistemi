@@ -9,6 +9,8 @@
 
     @await Html.PartialAsync("_AdminSekmeler", "tamamlanan")
 
+    @await Html.PartialAsync("_AdminFiltre")
+
     @if (TempData["Bilgi"] is string bilgi)
     {
         <div class="alert alert-success">@bilgi</div>
@@ -26,7 +28,7 @@
 
     @if (Model.Count == 0)
     {
-        <p class="text-muted">Henüz tamamlanan başvuru bulunmuyor.</p>
+        <p class="text-muted">Listelenecek tamamlanan başvuru bulunmuyor.</p>
     }
     else
     {

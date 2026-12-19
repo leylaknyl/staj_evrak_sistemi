@@ -30,32 +30,101 @@ public class AdminBasvuruController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(BasvuruFiltre filtre)
     {
         // Tamamlanan başvurular ayrı sekmede listelenir (şartname 4.2), burada gösterilmez.
-        var basvurular = await _db.Basvurular
+        var sorgu = _db.Basvurular
             .AsNoTracking()
             .Include(b => b.OgrenciKaydi)
-            .Where(b => b.Durum != BasvuruDurumu.Tamamlandi)
+            .Where(b => b.Durum != BasvuruDurumu.Tamamlandi);
+
+        // Durum / öğrenci / tarih / bölüm filtreleri (varsa) sorguya eklenir.
+        var basvurular = await FiltreUygula(sorgu, filtre)
             .OrderByDescending(b => b.OlusturulmaUtc)
             .ToListAsync();
 
+        await FiltreFormunuHazirla(filtre, durumSecilebilir: true);
         return View(basvurular);
     }
 
     // "Tamamlandı" sekmesi (şartname 4.2 ve 4.7): tamamlanan başvurular burada listelenir.
     // Bu başvurular öğrenci tarafından değiştirilemez; belge değiştirme/silme yalnızca admin içindir.
     [HttpGet]
-    public async Task<IActionResult> Tamamlananlar()
+    public async Task<IActionResult> Tamamlananlar(BasvuruFiltre filtre)
     {
-        var basvurular = await _db.Basvurular
+        // Bu sekmede durum zaten hep "Tamamlandı"dır; durum filtresi kullanılmaz.
+        filtre.Durum = null;
+
+        var sorgu = _db.Basvurular
             .AsNoTracking()
             .Include(b => b.OgrenciKaydi)
-            .Where(b => b.Durum == BasvuruDurumu.Tamamlandi)
+            .Where(b => b.Durum == BasvuruDurumu.Tamamlandi);
+
+        var basvurular = await FiltreUygula(sorgu, filtre)
             .OrderByDescending(b => b.OlusturulmaUtc)
             .ToListAsync();
 
+        await FiltreFormunuHazirla(filtre, durumSecilebilir: false);
         return View(basvurular);
+    }
+
+    // Girilen filtre alanlarını sırayla sorguya ekler. Boş alan filtreye katılmaz.
+    // Sorgu veritabanında (SQLite) çalışır; burada liste çekilmez, yalnızca Where eklenir.
+    private static IQueryable<Basvuru> FiltreUygula(IQueryable<Basvuru> sorgu, BasvuruFiltre f)
+    {
+        // 1) Durum
+        if (f.Durum is not null)
+        {
+            sorgu = sorgu.Where(b => b.Durum == f.Durum);
+        }
+
+        // 2) Öğrenci: numara ya da ad-soyadın herhangi bir parçası.
+        //    Not: SQLite LIKE yalnızca ASCII harflerde büyük/küçük harf ayırmaz.
+        if (!string.IsNullOrWhiteSpace(f.Ogrenci))
+        {
+            var kalip = $"%{f.Ogrenci.Trim()}%";
+            sorgu = sorgu.Where(b =>
+                EF.Functions.Like(b.OgrenciKaydi.OgrenciNo, kalip) ||
+                EF.Functions.Like(b.OgrenciKaydi.AdSoyad, kalip));
+        }
+
+        // 3) Tarih aralığı. Veritabanında tarih UTC tutulur; formdaki gün yerel saate göre
+        //    girildiği için UTC'ye çevrilir. Bitiş günü dahil olsun diye ertesi günün
+        //    başlangıcından küçük olanlar alınır.
+        if (f.BaslangicTarihi is not null)
+        {
+            var baslangicUtc = DateTime.SpecifyKind(f.BaslangicTarihi.Value.Date, DateTimeKind.Local)
+                .ToUniversalTime();
+            sorgu = sorgu.Where(b => b.OlusturulmaUtc >= baslangicUtc);
+        }
+        if (f.BitisTarihi is not null)
+        {
+            var bitisUtc = DateTime.SpecifyKind(f.BitisTarihi.Value.Date.AddDays(1), DateTimeKind.Local)
+                .ToUniversalTime();
+            sorgu = sorgu.Where(b => b.OlusturulmaUtc < bitisUtc);
+        }
+
+        // 4) Bölüm: listeden seçildiği için tam eşleşme aranır.
+        if (!string.IsNullOrWhiteSpace(f.Bolum))
+        {
+            sorgu = sorgu.Where(b => b.OgrenciKaydi.Bolum == f.Bolum);
+        }
+
+        return sorgu;
+    }
+
+    // Filtre formunun ihtiyaç duyduğu verileri görünüme taşır: seçili filtre değerleri,
+    // bölüm listesi ve durum kutusunun gösterilip gösterilmeyeceği.
+    private async Task FiltreFormunuHazirla(BasvuruFiltre filtre, bool durumSecilebilir)
+    {
+        ViewData["Filtre"] = filtre;
+        ViewData["DurumSecilebilir"] = durumSecilebilir;
+        ViewData["Bolumler"] = await _db.OgrenciKayitlari
+            .AsNoTracking()
+            .Select(o => o.Bolum)
+            .Distinct()
+            .OrderBy(b => b)
+            .ToListAsync();
     }
 
     // Seçilen TAMAMLANMIŞ başvurulardan Ek-17 Excel dosyasını üretip indirtir (şartname 4.7).
