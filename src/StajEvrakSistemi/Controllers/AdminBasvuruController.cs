@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using StajEvrakSistemi.Services;
+using StajEvrakSistemi.Services.GoogleForm;
 using StajEvrakSistemi.Data;
 using StajEvrakSistemi.Models;
 using StajEvrakSistemi.ViewModels;
@@ -13,10 +14,12 @@ namespace StajEvrakSistemi.Controllers;
 public class AdminBasvuruController : Controller
 {
     private readonly StajDbContext _db;
+    private readonly GoogleFormAktarimServisi _googleFormAktarim;
 
-    public AdminBasvuruController(StajDbContext db)
+    public AdminBasvuruController(StajDbContext db, GoogleFormAktarimServisi googleFormAktarim)
     {
         _db = db;
+        _googleFormAktarim = googleFormAktarim;
     }
 
     [HttpGet]
@@ -284,7 +287,38 @@ private static void YerelBelgeyiSil(
         {
             TempData["Hata"] = "Başvuru durumu değişmiş. Listeyi kontrol edin.";
         }
+        else if (hedefDurum == BasvuruDurumu.Tamamlandi)
+        {
+            // Şartname 4.6: "Tamamlandı" olunca belgedeki bilgiler Google Form'a otomatik kaydedilir.
+            // Durum zaten güncellendi; forma gönderim başarısız olsa bile tamamlanma geri alınmaz,
+            // sonuç admin'e mesaj olarak gösterilir (ve gerekirse "yeniden gönder" ile tekrar denenir).
+            await FormaGonderVeBildir(id);
+        }
 
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Başvurunun bilgilerini Google Form'a gönderir ve sonucu admin'e TempData ile bildirir.
+    private async Task FormaGonderVeBildir(int id)
+    {
+        var sonuc = await _googleFormAktarim.AktarAsync(id);
+
+        if (sonuc.Durum == AktarimDurumu.Gonderildi)
+        {
+            TempData["Bilgi"] = $"Başvuru {id} tamamlandı. {sonuc.Mesaj}";
+        }
+        else
+        {
+            TempData["Hata"] = $"Başvuru {id} tamamlandı, ancak Google Form'a gönderilemedi: {sonuc.Mesaj}";
+        }
+    }
+
+    // Gönderim başarısız olduysa admin bu işlemle yeniden dener (yalnızca Tamamlandı başvurular için).
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> FormaYenidenGonder(int id)
+    {
+        await FormaGonderVeBildir(id);
         return RedirectToAction(nameof(Index));
     }
 }

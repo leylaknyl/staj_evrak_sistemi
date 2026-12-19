@@ -35,6 +35,18 @@ builder.Services.AddHttpClient<GoogleFormUrlDogrulayici>(istemci =>
     istemci.DefaultRequestHeaders.AcceptLanguage.ParseAdd("tr-TR,tr;q=0.9");
 });
 
+// Tamamlandı olunca bilgileri Google Form'a gönderen servisler (şartname 4.6).
+// GoogleFormGonderici: form sayfasını okuyup yanıtı POST eder (HttpClient ister).
+builder.Services.AddHttpClient<GoogleFormGonderici>(istemci =>
+{
+    istemci.Timeout = TimeSpan.FromSeconds(15);
+    istemci.DefaultRequestHeaders.UserAgent.ParseAdd(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+    istemci.DefaultRequestHeaders.AcceptLanguage.ParseAdd("tr-TR,tr;q=0.9");
+});
+// GoogleFormAktarimServisi: veritabanı + OCR sonucunu toplayıp göndericiye verir. Scoped: her istekte yeni.
+builder.Services.AddScoped<GoogleFormAktarimServisi>();
+
 var authDbPath = Path.Combine(
     builder.Environment.ContentRootPath, "auth.db");
 
