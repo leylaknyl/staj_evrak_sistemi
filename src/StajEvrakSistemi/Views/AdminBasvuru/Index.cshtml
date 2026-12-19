@@ -7,6 +7,8 @@
 <div class="container mt-4">
     <h1>Belge Başvuruları</h1>
 
+    @await Html.PartialAsync("_AdminSekmeler", "tum")
+
     @if (TempData["Bilgi"] is string bilgi)
     {
         <div class="alert alert-success">@bilgi</div>

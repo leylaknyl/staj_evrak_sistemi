@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using StajEvrakSistemi.Services;
 using StajEvrakSistemi.Services.GoogleForm;
+using StajEvrakSistemi.Services.Ek17;
+using StajEvrakSistemi.Services.Ocr;
 using StajEvrakSistemi.Data;
 using StajEvrakSistemi.Models;
 using StajEvrakSistemi.ViewModels;
@@ -15,23 +17,99 @@ public class AdminBasvuruController : Controller
 {
     private readonly StajDbContext _db;
     private readonly GoogleFormAktarimServisi _googleFormAktarim;
+    private readonly BasvuruBilgiToplayici _bilgiToplayici;
 
-    public AdminBasvuruController(StajDbContext db, GoogleFormAktarimServisi googleFormAktarim)
+    public AdminBasvuruController(
+        StajDbContext db,
+        GoogleFormAktarimServisi googleFormAktarim,
+        BasvuruBilgiToplayici bilgiToplayici)
     {
         _db = db;
         _googleFormAktarim = googleFormAktarim;
+        _bilgiToplayici = bilgiToplayici;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
+        // Tamamlanan başvurular ayrı sekmede listelenir (şartname 4.2), burada gösterilmez.
         var basvurular = await _db.Basvurular
             .AsNoTracking()
             .Include(b => b.OgrenciKaydi)
+            .Where(b => b.Durum != BasvuruDurumu.Tamamlandi)
             .OrderByDescending(b => b.OlusturulmaUtc)
             .ToListAsync();
 
         return View(basvurular);
+    }
+
+    // "Tamamlandı" sekmesi (şartname 4.2 ve 4.7): tamamlanan başvurular burada listelenir.
+    // Bu başvurular öğrenci tarafından değiştirilemez; belge değiştirme/silme yalnızca admin içindir.
+    [HttpGet]
+    public async Task<IActionResult> Tamamlananlar()
+    {
+        var basvurular = await _db.Basvurular
+            .AsNoTracking()
+            .Include(b => b.OgrenciKaydi)
+            .Where(b => b.Durum == BasvuruDurumu.Tamamlandi)
+            .OrderByDescending(b => b.OlusturulmaUtc)
+            .ToListAsync();
+
+        return View(basvurular);
+    }
+
+    // Seçilen TAMAMLANMIŞ başvurulardan Ek-17 Excel dosyasını üretip indirtir (şartname 4.7).
+    // Durum kontrolü sunucuda yapılır: formdan Tamamlandı olmayan bir numara gelse bile listeye girmez.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Ek17Uret(
+        int[]? secilenler, string? duzenleyenAdSoyad, string? telefon)
+    {
+        if (secilenler is null || secilenler.Length == 0)
+        {
+            TempData["Hata"] = "Ek-17 için en az bir tamamlanmış başvuru seçin.";
+            return RedirectToAction(nameof(Tamamlananlar));
+        }
+
+        var basvurular = await _db.Basvurular
+            .AsNoTracking()
+            .Include(b => b.OgrenciKaydi)
+            .Include(b => b.Dosyalar)
+            .Where(b => secilenler.Contains(b.Id) && b.Durum == BasvuruDurumu.Tamamlandi)
+            .OrderBy(b => b.Id)
+            .ToListAsync();
+
+        if (basvurular.Count == 0)
+        {
+            TempData["Hata"] = "Seçilen başvurular tamamlanmış değil.";
+            return RedirectToAction(nameof(Tamamlananlar));
+        }
+
+        var satirlar = new List<Ek17Satiri>();
+        var bolumler = new List<string?>();
+        var ogretimYillari = new List<string?>();
+
+        foreach (var basvuru in basvurular)
+        {
+            var bilgi = await _bilgiToplayici.ToplaAsync(basvuru, HttpContext.RequestAborted);
+
+            satirlar.Add(Ek17Uretici.SatirOlustur(bilgi));
+            bolumler.Add(bilgi.GetValueOrDefault(Ek16AlanAdlari.Bolum));
+            ogretimYillari.Add(bilgi.GetValueOrDefault(Ek16AlanAdlari.OgretimYili));
+        }
+
+        byte[] icerik = Ek17Uretici.Uret(
+            satirlar,
+            Ek17Uretici.BolumMetni(bolumler),
+            Ek17Uretici.DonemMetni(ogretimYillari),
+            duzenleyenAdSoyad?.Trim() ?? "",
+            telefon?.Trim() ?? "",
+            DateTime.Now);
+
+        return File(
+            icerik,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"Ek-17_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
     }
      [HttpGet]
 public async Task<IActionResult> Belge(
@@ -293,6 +371,9 @@ private static void YerelBelgeyiSil(
             // Durum zaten güncellendi; forma gönderim başarısız olsa bile tamamlanma geri alınmaz,
             // sonuç admin'e mesaj olarak gösterilir (ve gerekirse "yeniden gönder" ile tekrar denenir).
             await FormaGonderVeBildir(id);
+
+            // Tamamlanan başvuru artık "Tamamlandı" sekmesinde; admin'i oraya götürürüz.
+            return RedirectToAction(nameof(Tamamlananlar));
         }
 
         return RedirectToAction(nameof(Index));
@@ -319,6 +400,6 @@ private static void YerelBelgeyiSil(
     public async Task<IActionResult> FormaYenidenGonder(int id)
     {
         await FormaGonderVeBildir(id);
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Tamamlananlar));
     }
 }

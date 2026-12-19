@@ -1,0 +1,14 @@
+@* Admin başvuru sayfalarının üstündeki sekmeler: "Başvurular" ve "Tamamlandı" (şartname 4.2).
+   Model: hangi sekmenin aktif olduğu ("tum" ya da "tamamlanan"). *@
+@model string
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link @(Model == "tum" ? "active" : "")"
+           asp-controller="AdminBasvuru" asp-action="Index">Başvurular</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model == "tamamlanan" ? "active" : "")"
+           asp-controller="AdminBasvuru" asp-action="Tamamlananlar">Tamamlandı</a>
+    </li>
+</ul>
